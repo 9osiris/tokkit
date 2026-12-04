@@ -7,7 +7,7 @@
 
 #include "bpe.h"
 
-#define VERSION "1.1.0"
+#define VERSION "1.2.0"
 
 // read a whole file into a string, empty on failure
 static std::string read_file(const std::string& path) {
