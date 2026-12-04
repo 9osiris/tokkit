@@ -16,9 +16,10 @@ byte maps to a printable codepoint, merges are learned from pair
 counts, and encode is just applying the merges in rank order. i
 avoided pulling in a regex engine or a tokenizer library on purpose,
 the whole point was to see the moving parts. the pre-tokenizer is a
-small scanner instead of a regex, which means contractions like "don't"
-split into "'" + "don't" pieces instead of getting their own rule. that
-is a real gap and it is documented in the code.
+small scanner instead of a regex, and it has one gpt2 style rule of
+its own: contraction tails like "'t" and "'re" split off as one piece,
+so "don't" is "don" + "'t". the only exception is words like "'tis",
+where the tail runs into more letters, those stay whole.
 
 the guide
 build it:
@@ -47,7 +48,7 @@ examples/tiny if you want to try encode without training first.
 
 run the tests:
   make test
-  48 checks, builds the binary and runs it end to end. no api key, no
+  63 checks, builds the binary and runs it end to end. no api key, no
   network, no dependencies beyond g++ and python3.
 
 special tokens
@@ -66,7 +67,8 @@ how it works
   src/bytes.cpp - utf8 helpers and the gpt2 byte alphabet (bytes 0-255
     map to printable codepoints, space becomes Ġ)
   src/pretoken.cpp - splits text into pieces, a space sticks to the
-    next word so " hello" is one piece
+    next word so " hello" is one piece, contraction tails like "'t"
+    split off as one piece too
   src/bpe.cpp - train counts adjacent pairs and merges the most
     frequent one until the vocab size is hit (pairs seen once are
     skipped, they buy nothing), encode applies merges lowest rank
