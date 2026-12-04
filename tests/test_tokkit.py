@@ -51,6 +51,7 @@ def main():
             "tokens: 1, 2, 3... and $40.50?!",
             "line one\nline two\n\nline four",
             "   leading spaces and trailing spaces   ",
+            "don't stop, we're out of time and i can't wait.",
             "",
         ]
         for s in samples:
@@ -164,6 +165,41 @@ def main():
                  "--out", os.path.join(tmp, "sp"),
                  "--specials", "has a space"])
         check("special with a space fails", r.returncode != 0)
+
+        # contractions: the tail splits off as one piece, don't -> don + 't
+        condir = os.path.join(tmp, "con")
+        conpath = os.path.join(tmp, "con.txt")
+        line = ("don't can't won't didn't it's we're they've you'd i'll i'm "
+                "that's there's isn't aren't\n")
+        upper = "DON'T WE'RE I'M\n"
+        open(conpath, "w").write(line * 8 + upper * 8)
+        r = run([BIN, "train", "--corpus", conpath, "--vocab-size", "400",
+                 "--out", condir])
+        check("contraction corpus trains", r.returncode == 0)
+        conmerges = os.path.join(condir, "merges.txt")
+        for text, tail in [("don't", "'t"), ("we're", "'re"), ("i'm", "'m"),
+                           ("they've", "'ve"), ("i'll", "'ll"),
+                           ("you'd", "'d"), ("it's", "'s")]:
+            r = run([BIN, "encode", "--merges", conmerges, "--text", text])
+            check(f"{text!r} keeps {tail!r} as one token",
+                  r.returncode == 0 and tail in r.stdout.split())
+        r = run([BIN, "encode", "--merges", conmerges, "--text", "don't"])
+        check("don't encodes to two tokens",
+              r.returncode == 0 and len(r.stdout.split()) == 2)
+        r = run([BIN, "encode", "--merges", conmerges, "--text", "DON'T"])
+        check("DON'T keeps its tail too",
+              r.returncode == 0 and "'T" in r.stdout.split())
+        r = run([BIN, "encode", "--merges", conmerges, "--text", "'tis"])
+        check("'tis is not a contraction",
+              r.returncode == 0 and "'t" not in r.stdout.split())
+        r = run([BIN, "encode", "--merges", conmerges, "--text", "y'all"])
+        check("y'all is not a contraction",
+              r.returncode == 0 and "'ll" not in r.stdout.split())
+        ids = run([BIN, "encode", "--merges", conmerges, "--text",
+                   "don't stop, we're out of time", "--ids"]).stdout.strip()
+        r2 = run([BIN, "decode", "--merges", conmerges, "--ids", ids])
+        check("contractions roundtrip",
+              r2.returncode == 0 and r2.stdout == "don't stop, we're out of time")
 
         # bench runs and reports timing
         r = run([BIN, "bench", "--merges", merges, "--text", samples[0], "--n", "20"])
